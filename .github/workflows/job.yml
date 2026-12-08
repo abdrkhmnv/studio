@@ -49,7 +49,7 @@ jobs:
         run: |
           G="$(python -m studio.needs)"
           echo "groups=$G" >> "$GITHUB_OUTPUT"
-          echo "Guruhlar: ${G:-yo'q}"
+          echo "Guruhlar: ${G:-hech biri}"
 
       # yt-dlp YouTube havolalari uchun Deno'ni talab qiladi
       - uses: denoland/setup-deno@v2
