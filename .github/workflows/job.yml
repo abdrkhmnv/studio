@@ -1,0 +1,124 @@
+# Botdan kelgan topshiriqni bajaradi (video, ovoz, AI, lirik klip).
+# Ishga tushiruvchi: telegram/tgcloud (repository_dispatch: studio)
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   TG_BOT_TOKEN       — majburiy
+#   YT_COOKIES         — ixtiyoriy, YouTube "bot emasligingizni tasdiqlang" desa
+#   FAL_KEY            — ixtiyoriy, pullik AI modellar (video/rasm yaratish, musiqa, AI upscale)
+#   GEMINI_API_KEY     — ixtiyoriy, Shorts'da lahzalarni AI tanlashi va dublyaj tarjimasi
+#   ANTHROPIC_API_KEY  — ixtiyoriy, GEMINI o'rniga
+#   ELEVENLABS_API_KEY — ixtiyoriy, «✨ ElevenLabs» ovozi
+# Variables (ixtiyoriy): FAL_MODEL_*, GEMINI_MODEL, ANTHROPIC_MODEL, ELEVENLABS_VOICE — README'da.
+
+name: Studio topshirig'i
+run-name: "${{ github.event.client_payload.tool }} ${{ github.event.client_payload.op }}"
+
+on:
+  repository_dispatch:
+    types: [studio]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-${{ github.event.client_payload.key }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # Topshiriq ma'lumotlari (fayllar, matn, prompt) env'ga qo'yilmaydi — Python ularni hodisa faylidan o'qiydi
+    # (studio/payload.py). Shunda ochiq repoda ham Actions loglarida ko'rinmaydi.
+    env:
+      TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Holat — server ishga tushdi
+        run: python3 -m studio.notify started
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+
+      - name: Kerakli kutubxonalar ro'yxati
+        id: needs
+        run: |
+          G="$(python -m studio.needs)"
+          echo "groups=$G" >> "$GITHUB_OUTPUT"
+          echo "Guruhlar: ${G:-yo'q}"
+
+      # yt-dlp YouTube havolalari uchun Deno'ni talab qiladi
+      - uses: denoland/setup-deno@v2
+        if: contains(github.event.client_payload.inputs, '"url"')
+        with:
+          deno-version: v2.x
+
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: torch (CPU) — Demucs uchun
+        if: contains(steps.needs.outputs.groups, 'demucs')
+        run: pip install -q torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Kutubxonalar
+        run: |
+          FILES="-r requirements/base.txt"
+          for g in ${{ steps.needs.outputs.groups }}; do FILES="$FILES -r requirements/$g.txt"; done
+          pip install -q -U $FILES
+
+      - name: Whisper modellari (kesh)
+        if: contains(steps.needs.outputs.groups, 'whisper')
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-v1-${{ github.event.client_payload.tool }}-${{ contains(github.event.client_payload.params, '"lang":"uz"') }}
+          restore-keys: whisper-v1-
+
+      - name: Demucs modeli (kesh)
+        if: contains(steps.needs.outputs.groups, 'demucs')
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/torch
+          key: demucs-htdemucs-v1
+
+      - name: rembg modellari (kesh)
+        if: contains(steps.needs.outputs.groups, 'rembg')
+        uses: actions/cache@v4
+        with:
+          path: ~/.u2net
+          key: rembg-v1
+
+      # Subtitr: namuna bosqichida tanilgan nutq saqlanadi, dizayn tanlanganda qayta ishlatiladi
+      - name: Transkript (kesh)
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: tr-${{ github.event.client_payload.key }}
+
+      - name: Cookies (ixtiyoriy)
+        if: contains(github.event.client_payload.inputs, '"url"')
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: |
+          if [ -n "$YT_COOKIES" ]; then printf '%s' "$YT_COOKIES" > cookies.txt; fi
+
+      - name: Bajarish
+        env:
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          VARS_JSON: ${{ toJSON(vars) }}
+        run: python -m studio.job
+
+      - name: Kutilmagan xato haqida xabar
+        if: failure()
+        run: python3 -m studio.notify failed
+
+      - name: Tozalash
+        if: always()
+        run: rm -f cookies.txt

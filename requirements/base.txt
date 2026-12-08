@@ -1,0 +1,4 @@
+numpy
+requests
+pillow>=10
+yt-dlp[default]>=2025.11.12

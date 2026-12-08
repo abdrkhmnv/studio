@@ -1,0 +1,80 @@
+# Telegram bot qismini (telegram/ papkasi) Telegram Serverless'ga avtomatik deploy qilish.
+#
+# Sozlash (bir marta): repo → Settings → Secrets and variables → Actions →
+#   TGCLOUD_TOKEN = @BotFather → (Studio bot) → Serverless → CLI Access token
+
+name: Bot deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'telegram/**'
+      - '.github/workflows/deploy-bot.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: tgcloud-deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: telegram
+
+jobs:
+  test:
+    name: Testlar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm test
+
+  deploy:
+    name: Telegram Serverless'ga deploy
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TGCLOUD_TOKEN: ${{ secrets.TGCLOUD_TOKEN }}
+    steps:
+      # Avval kod yuklanadi: run qadamlari telegram/ papkasida ishlaydi (defaults.run)
+      - uses: actions/checkout@v5
+
+      - name: Token borligini tekshirish
+        id: token
+        run: |
+          if [ -z "$TGCLOUD_TOKEN" ]; then
+            echo "::warning::TGCLOUD_TOKEN secret qo'shilmagan — deploy o'tkazib yuborildi."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v5
+        if: steps.token.outputs.ok == 'true'
+        with:
+          node-version: 22
+
+      - name: CLI o'rnatish
+        if: steps.token.outputs.ok == 'true'
+        run: npm install --no-audit --no-fund
+
+      - name: Bulut holatini olish
+        if: steps.token.outputs.ok == 'true'
+        run: npx tgcloud fetch
+
+      - name: Deploy
+        if: steps.token.outputs.ok == 'true'
+        run: npx tgcloud push
+
+      # Yangi handler (masalan callback_query) qo'shilganda webhook'ning allowed_updates ro'yxatini yangilaydi
+      - name: Webhook sinxronlash
+        if: steps.token.outputs.ok == 'true'
+        run: timeout 120 npx tgcloud webhook sync < /dev/null || (sleep 5 && timeout 120 npx tgcloud webhook sync < /dev/null) || echo "::warning::webhook sync bajarilmadi"
+
+      - name: Database jadvallari (settings, jobs, sessions)
+        if: steps.token.outputs.ok == 'true'
+        run: npx tgcloud migrate --yes
