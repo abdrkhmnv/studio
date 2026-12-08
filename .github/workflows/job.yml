@@ -58,7 +58,7 @@ jobs:
           deno-version: v2.x
 
       - name: ffmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        uses: ./.github/actions/ffmpeg
 
       - name: torch (CPU) — Demucs uchun
         if: contains(steps.needs.outputs.groups, 'demucs')

@@ -4,7 +4,7 @@ name: Testlar
 on:
   push:
     branches: [main]
-    paths: ['studio/**', 'tests/**', 'requirements/**', '.github/workflows/tests.yml']
+    paths: ['studio/**', 'tests/**', 'requirements/**', '.github/workflows/tests.yml', '.github/actions/**']
   pull_request:
   workflow_dispatch:
 
@@ -19,6 +19,7 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements/*.txt
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: ./.github/actions/ffmpeg     # ish serveridagi bilan bir xil ffmpeg sinaladi
+      - run: ffmpeg -hide_banner -filters | grep -E " (ass|drawtext|arnndn|xfade|sidechaincompress) "
       - run: pip install -q -r requirements/base.txt pytest
       - run: python -m pytest tests/ -q
