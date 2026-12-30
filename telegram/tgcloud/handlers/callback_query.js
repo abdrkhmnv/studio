@@ -11,8 +11,7 @@ import { answer, edit, send, showMenu, kb, subtitleKeyboard, esc } from '../lib/
 import { stepOf, wizardOf, advance, dispatch, limitReason } from '../lib/wizard.js';
 import { startWizard, HELP } from '../lib/flow.js';
 import { DESIGNS } from '../lib/tools.js';
-import { showBooks, toggleBook } from '../lib/books.js';
-import { askChannel, showPage, toggleWatched } from '../lib/watch.js';
+import { askChannel, showPage, toggleWatched } from '../lib/lists.js';
 
 const POS_NAMES = { auto: 'dizaynga qarab', top: 'tepada', bottom: 'pastda' };
 
@@ -41,26 +40,15 @@ export default async function (query) {
     return;
   }
 
-  if (kind === 'b') {
-    await answer(query.id);
-    await showBooks(userId, chatId, a === 'menu' ? -1 : Number(a), msgId);
-    return;
-  }
-  if (kind === 'bt') {
-    const marked = await toggleBook(userId, chatId, Number(a), msgId);
-    await answer(query.id, marked === null ? 'Noma’lum kitob' : marked ? 'O‘qildi ✅' : 'Belgi olib tashlandi');
-    return;
-  }
-
   if (kind === 'w') {
     await answer(query.id);
-    if (a === 'post') await askChannel(chatId);
+    if (a === 'films' || a === 'books') await askChannel(chatId, a);
     else await showPage(Number(a), Number(b), chatId, msgId);
     return;
   }
   if (kind === 'wt') {
     const marked = await toggleWatched(Number(a), Number(b), chatId, msgId);
-    await answer(query.id, marked === null ? 'Noma’lum' : marked ? 'Ko‘rildi ✅' : 'Belgi olib tashlandi');
+    await answer(query.id, marked === null ? 'Noma’lum' : marked ? 'Belgilandi ✅' : 'Belgi olib tashlandi');
     return;
   }
 

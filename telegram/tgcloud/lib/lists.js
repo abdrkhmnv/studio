@@ -1,9 +1,10 @@
-// VAQTINCHALIK: kino/serial/anime checklisti — egasining kanaliga post qilinadi.
-// Olib tashlash: shu fayl + message.js (/films, forward), callback_query.js (w, wt), tools.js (menyu tugmasi).
+// VAQTINCHALIK: kino va kitob checklistlari — egasining kanallariga post qilinadi.
+// Olib tashlash: shu fayl + books.js + message.js (/films, /books, forward), callback_query.js (w, wt), tools.js.
 import { getSetting, setSetting, now } from './store.js';
 import { send, edit, kb, esc } from './ui.js';
+import { BOOKS, GROUPS } from './books.js';
 
-export const LISTS = [
+const WATCH = [
   ['🎬 Filmlar', [
     'Interstellar',
     'Inception',
@@ -211,6 +212,18 @@ export const LISTS = [
   ]],
 ];
 
+// Har bir ro'yxat: [sarlavha, bandlar, boshlang'ich raqam]
+export const LISTS = [
+  ...WATCH.map(([label, items]) => [label, items, 0]),
+  ...GROUPS.map(([label, from, to]) => [label, BOOKS.slice(from, to).map(([t, a]) => `${t} — ${a}`), from]),
+];
+
+// qaysi buyruq qaysi ro'yxatlarni yuboradi
+const BUNDLES = {
+  films: WATCH.map((_, i) => i),
+  books: GROUPS.map((_, i) => WATCH.length + i),
+};
+
 export const PAGE = 20;
 const AWAIT_KEY = 'watch:await';
 const AWAIT_SECONDS = 600;
@@ -226,17 +239,18 @@ async function readSet(l) {
 
 /** Bitta ro'yxatning bitta sahifasi: matn + raqamli tugmalar. */
 async function view(l, page) {
-  const [label, items] = LISTS[l];
+  const [label, items, offset] = LISTS[l];
   const done = await readSet(l);
   const pages = Math.ceil(items.length / PAGE);
   const p = Math.min(Math.max(page, 0), pages - 1);
   const from = p * PAGE;
   const slice = items.slice(from, from + PAGE);
-  const lines = slice.map((t, i) => `${done.has(from + i) ? '✅' : '▫️'} ${from + i + 1}. ${esc(t)}`);
+  const lines = slice.map((t, i) => `${done.has(from + i) ? '✅' : '▫️'} ${offset + from + i + 1}. ${esc(t)}`);
   const rows = [];
   slice.forEach((_, i) => {
     const n = from + i;
-    const b = { text: done.has(n) ? `✅ ${n + 1}` : String(n + 1), callback_data: `wt:${l}:${n}` };
+    const num = offset + n + 1;
+    const b = { text: done.has(n) ? `✅ ${num}` : String(num), callback_data: `wt:${l}:${n}` };
     if (i % 5 === 0) rows.push([b]); else rows.at(-1).push(b);
   });
   if (pages > 1) {
@@ -266,9 +280,11 @@ export async function toggleWatched(l, i, chatId, messageId) {
 }
 
 /** Kanalni so'rash: keyingi 10 daqiqada kanaldan uzatilgan post kutiladi. */
-export async function askChannel(chatId) {
-  await setSetting(AWAIT_KEY, String(now()));
-  await send(chatId, '1) Botni kanalingizga <b>admin</b> qiling (post yozish huquqi bilan).\n' +
+export async function askChannel(chatId, bundle) {
+  if (!BUNDLES[bundle]) return;
+  await setSetting(AWAIT_KEY, `${bundle}:${now()}`);
+  const what = bundle === 'books' ? 'kitoblar' : 'kinolar';
+  await send(chatId, `1) Botni <b>${what}</b> kanalingizga admin qiling (post yozish huquqi bilan).\n` +
     '2) O‘sha kanaldagi istalgan postni shu yerga <b>uzating</b> (forward).\n\nBekor qilish: /cancel');
 }
 
@@ -282,18 +298,19 @@ export async function cancelChannel() {
 export async function postToForwarded(message) {
   const origin = message.forward_origin;
   if (origin?.type !== 'channel') return false;
-  const since = Number(await getSetting(AWAIT_KEY));
-  if (!since || now() - since > AWAIT_SECONDS) return false;
+  const [bundle, since] = String((await getSetting(AWAIT_KEY)) || '').split(':');
+  const ids = BUNDLES[bundle];
+  if (!ids || now() - Number(since) > AWAIT_SECONDS) return false;
   let sent = 0;
   try {
-    for (let l = 0; l < LISTS.length; l++) {
+    for (const l of ids) {
       const v = await view(l, 0);
       await send(origin.chat.id, v.text, { reply_markup: v.markup });
       sent++;
     }
   } catch (err) {
     console.log('channel post failed', err?.code ?? 'unknown');
-    await send(message.chat.id, `❌ Kanalga yuborilmadi (${sent}/${LISTS.length}). Bot adminligini tekshirib, postni yana uzating.`);
+    await send(message.chat.id, `❌ Kanalga yuborilmadi (${sent}/${ids.length}). Bot adminligini tekshirib, postni yana uzating.`);
     return true;
   }
   await setSetting(AWAIT_KEY, '');

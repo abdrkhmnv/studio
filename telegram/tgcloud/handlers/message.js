@@ -8,8 +8,7 @@ import {
 } from '../lib/wizard.js';
 import { HELP, ADMIN_HELP } from '../lib/flow.js';
 import { toolsFor } from '../lib/tools.js';
-import { showBooks } from '../lib/books.js';
-import { askChannel, cancelChannel, postToForwarded } from '../lib/watch.js';
+import { askChannel, cancelChannel, postToForwarded } from '../lib/lists.js';
 import { JOBS_PER_DAY, MENU_BUTTON } from '../lib/config.js';
 
 function parseCommand(text) {
@@ -29,12 +28,8 @@ async function command(cmd, message) {
     await showMenu(chatId);
     return;
   }
-  if (cmd.name === 'books') {
-    await showBooks(from.id, chatId);
-    return;
-  }
-  if (cmd.name === 'films') {
-    await askChannel(chatId);
+  if (cmd.name === 'films' || cmd.name === 'books') {
+    await askChannel(chatId, cmd.name);
     return;
   }
   if (cmd.name === 'cancel') {

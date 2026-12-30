@@ -245,20 +245,6 @@ test('asboblar ta’rifi to‘g‘ri va Python bilan mos', () => {
   for (const id of Object.keys(WIZARDS)) assert.ok(linked.has(`t:${id}`), `${id} menyuda yo‘q`);
 });
 
-test('kitoblar: menyu → bo‘lim → belgilash va bekor qilish', async () => {
-  await onMessage(text('/menu'));
-  await press(btn('Kitoblar'));
-  assert.match(lastText(), /0\/100/);
-  await press('b:6');
-  assert.match(lastText(), /100\. Norvegiya/);
-  await press('bt:99');
-  assert.match(lastText(), /Badiiy<\/b> — 1\/20/);
-  await onMessage(text('/books'));
-  assert.match(lastText(), /1\/100/);
-  await press('bt:99');
-  assert.match(lastText(), /Badiiy<\/b> — 0\/20/);
-});
-
 test('kinolar: forward → 4 ta post kanalga, belgilash va sahifalash', async () => {
   const CHANNEL = -1001234567890;
   const fwd = () => text('salom', OWNER);
@@ -282,4 +268,20 @@ test('kinolar: forward → 4 ta post kanalga, belgilash va sahifalash', async ()
   assert.equal(sdk.apiCalls.at(-1).params.text, 'Ruxsat yo‘q');
   await onMessage(post);
   assert.equal(sdk.apiCalls.filter((c) => c.params.chat_id === CHANNEL).length, 0);
+});
+
+test('kitoblar: alohida kanalga 7 ta post, 1–100 raqamlash', async () => {
+  const CHANNEL = -1009876543210;
+  await press('w:books');
+  sdk.apiCalls.length = 0;
+  await onMessage({ ...text('post'), forward_origin: { type: 'channel', chat: { id: CHANNEL, title: 'Kitoblarim' }, message_id: 1 } });
+  const posts = sdk.apiCalls.filter((c) => c.params.chat_id === CHANNEL);
+  assert.equal(posts.length, 7);
+  assert.match(posts[0].params.text, /1\. Atom odatlar — James Clear/);
+  assert.match(posts[6].params.text, /100\. Norvegiya/);
+  const last = posts[6].params.reply_markup.inline_keyboard.flat().at(-1);
+  assert.equal(last.text, '100');
+  await onCallback({ id: 'z', from: { id: OWNER }, data: last.callback_data, message: { message_id: 9, chat: { id: CHANNEL } } });
+  assert.match(lastText(), /Badiiy<\/b> — 1\/20/);
+  assert.match(lastText(), /✅ 100\./);
 });

@@ -1,8 +1,4 @@
-// VAQTINCHALIK: 2027-yilgi 100 ta kitob checklisti.
-// Olib tashlash: shu fayl + message.js (/books), callback_query.js (b, bt), tools.js (menyu tugmasi).
-import { getSetting, setSetting } from './store.js';
-import { send, edit, kb, esc } from './ui.js';
-
+// VAQTINCHALIK: 2027-yilgi 100 ta kitob (ko‘rsatish lists.js da).
 // [nom, muallif]
 export const BOOKS = [
   ['Atom odatlar', 'James Clear'],
@@ -117,50 +113,3 @@ export const GROUPS = [
   ['💻 Texnologiya', 70, 80],
   ['📖 Badiiy', 80, 100],
 ];
-
-const key = (userId) => `books:${Number(userId)}`;
-
-async function readSet(userId) {
-  try {
-    return new Set(JSON.parse((await getSetting(key(userId))) || '[]'));
-  } catch {
-    return new Set();
-  }
-}
-
-/** Bo'limlar ro'yxati (g < 0) yoki bitta bo'limdagi kitoblar. */
-async function view(userId, g) {
-  const done = await readSet(userId);
-  const count = (from, to) => [...done].filter((i) => i >= from && i < to).length;
-  const group = GROUPS[g];
-  if (!group) {
-    const rows = GROUPS.map(([label, from, to], i) =>
-      [{ text: `${label} — ${count(from, to)}/${to - from}`, callback_data: `b:${i}` }]);
-    rows.push([{ text: '⬅️ Orqaga', callback_data: 'm:main' }]);
-    return { text: `📚 <b>100 ta kitob</b>\nO‘qildi: <b>${done.size}/${BOOKS.length}</b>`, markup: kb(rows) };
-  }
-  const [label, from, to] = group;
-  const items = BOOKS.slice(from, to);
-  const list = items.map(([t, a], i) => `${done.has(from + i) ? '✅' : '▫️'} ${from + i + 1}. ${esc(t)} — <i>${esc(a)}</i>`);
-  const rows = items.map(([t], i) =>
-    [{ text: `${done.has(from + i) ? '✅' : '▫️'} ${from + i + 1}. ${t}`, callback_data: `bt:${from + i}` }]);
-  rows.push([{ text: '⬅️ Bo‘limlar', callback_data: 'b:menu' }]);
-  return { text: `<b>${label}</b> — ${count(from, to)}/${to - from}\n\n${list.join('\n')}`, markup: kb(rows) };
-}
-
-export async function showBooks(userId, chatId, g = -1, messageId = 0) {
-  const v = await view(userId, g);
-  if (messageId && (await edit(chatId, messageId, v.text, { reply_markup: v.markup }))) return;
-  await send(chatId, v.text, { reply_markup: v.markup });
-}
-
-/** Belgilash / bekor qilish. Noma'lum raqam bo'lsa null qaytaradi. */
-export async function toggleBook(userId, chatId, i, messageId) {
-  if (!Number.isInteger(i) || !BOOKS[i]) return null;
-  const done = await readSet(userId);
-  const marked = !done.has(i);
-  if (marked) done.add(i); else done.delete(i);
-  await setSetting(key(userId), JSON.stringify([...done]));
-  await showBooks(userId, chatId, GROUPS.findIndex(([, from, to]) => i >= from && i < to), messageId);
-  return marked;
-}
