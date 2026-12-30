@@ -258,3 +258,28 @@ test('kitoblar: menyu → bo‘lim → belgilash va bekor qilish', async () => {
   await press('bt:99');
   assert.match(lastText(), /Badiiy<\/b> — 0\/20/);
 });
+
+test('kinolar: forward → 4 ta post kanalga, belgilash va sahifalash', async () => {
+  const CHANNEL = -1001234567890;
+  const fwd = () => text('salom', OWNER);
+  const post = { ...fwd(), forward_origin: { type: 'channel', chat: { id: CHANNEL, title: 'Kinolarim' }, message_id: 1 } };
+  await onMessage(text('/films'));
+  sdk.apiCalls.length = 0;
+  await onMessage(post);
+  const posts = sdk.apiCalls.filter((c) => c.params.chat_id === CHANNEL);
+  assert.equal(posts.length, 4);
+  for (const p of posts) {
+    assert.ok(p.params.text.length < 4096);
+    for (const b of p.params.reply_markup.inline_keyboard.flat()) assert.ok(b.callback_data.length <= 64);
+  }
+  const press2 = (data) => onCallback({ id: 'x', from: { id: OWNER }, data, message: { message_id: 5, chat: { id: CHANNEL } } });
+  await press2('wt:0:0');
+  assert.match(lastText(), /Filmlar<\/b> — 1\/74/);
+  await press2('w:0:3');
+  assert.match(lastText(), /74\. The Secret Life of Walter Mitty/);
+  sdk.apiCalls.length = 0;
+  await onCallback({ id: 'y', from: { id: STRANGER }, data: 'wt:0:1', message: { message_id: 5, chat: { id: CHANNEL } } });
+  assert.equal(sdk.apiCalls.at(-1).params.text, 'Ruxsat yo‘q');
+  await onMessage(post);
+  assert.equal(sdk.apiCalls.filter((c) => c.params.chat_id === CHANNEL).length, 0);
+});

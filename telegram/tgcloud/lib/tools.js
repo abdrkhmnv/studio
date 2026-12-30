@@ -214,7 +214,7 @@ export const MENUS = {
       [['✂️ Shorts', 't:shorts'], ['🎵 Lirik klip', 't:lyric']],
       [['🎞 Montaj', 'm:edit'], ['🎙 Ovoz', 'm:voice']],
       [['🤖 AI generatsiya', 'm:ai'], ['ℹ️ Yordam', 'm:help']],
-      [['📚 Kitoblar', 'b:menu']],
+      [['📚 Kitoblar', 'b:menu'], ['🍿 Kinolar (kanalga)', 'w:post']],
     ],
   },
   edit: {

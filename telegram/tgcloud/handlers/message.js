@@ -9,6 +9,7 @@ import {
 import { HELP, ADMIN_HELP } from '../lib/flow.js';
 import { toolsFor } from '../lib/tools.js';
 import { showBooks } from '../lib/books.js';
+import { askChannel, cancelChannel, postToForwarded } from '../lib/watch.js';
 import { JOBS_PER_DAY, MENU_BUTTON } from '../lib/config.js';
 
 function parseCommand(text) {
@@ -32,8 +33,13 @@ async function command(cmd, message) {
     await showBooks(from.id, chatId);
     return;
   }
+  if (cmd.name === 'films') {
+    await askChannel(chatId);
+    return;
+  }
   if (cmd.name === 'cancel') {
-    await send(chatId, (await dropActive(from.id)) ? '✖️ Bekor qilindi.' : 'Bekor qiladigan narsa yo‘q.');
+    const waiting = await cancelChannel();
+    await send(chatId, (await dropActive(from.id)) || waiting ? '✖️ Bekor qilindi.' : 'Bekor qiladigan narsa yo‘q.');
     return;
   }
   if (cmd.name === 'status') {
@@ -92,6 +98,7 @@ export default async function (message) {
   }
   if (cmd) return command(cmd, message);
   if (message.text === MENU_BUTTON) return showMenu(chatId);
+  if (await postToForwarded(message)) return;
 
   const s = await activeSession(from.id);
   const st = s && s.tool !== 'pick' ? stepOf(s) : null;
