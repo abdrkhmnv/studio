@@ -11,6 +11,7 @@ import { answer, edit, send, showMenu, kb, subtitleKeyboard, esc } from '../lib/
 import { stepOf, wizardOf, advance, dispatch, limitReason } from '../lib/wizard.js';
 import { startWizard, HELP } from '../lib/flow.js';
 import { DESIGNS } from '../lib/tools.js';
+import { showBooks, toggleBook } from '../lib/books.js';
 
 const POS_NAMES = { auto: 'dizaynga qarab', top: 'tepada', bottom: 'pastda' };
 
@@ -36,6 +37,17 @@ export default async function (query) {
       return;
     }
     await showMenu(chatId, a, msgId);
+    return;
+  }
+
+  if (kind === 'b') {
+    await answer(query.id);
+    await showBooks(userId, chatId, a === 'menu' ? -1 : Number(a), msgId);
+    return;
+  }
+  if (kind === 'bt') {
+    const marked = await toggleBook(userId, chatId, Number(a), msgId);
+    await answer(query.id, marked === null ? 'Noma’lum kitob' : marked ? 'O‘qildi ✅' : 'Belgi olib tashlandi');
     return;
   }
 

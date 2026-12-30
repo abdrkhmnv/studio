@@ -244,3 +244,17 @@ test('asboblar ta’rifi to‘g‘ri va Python bilan mos', () => {
   const linked = new Set(Object.values(MENUS).flatMap((m) => m.rows.flat().map(([, d]) => d)));
   for (const id of Object.keys(WIZARDS)) assert.ok(linked.has(`t:${id}`), `${id} menyuda yo‘q`);
 });
+
+test('kitoblar: menyu → bo‘lim → belgilash va bekor qilish', async () => {
+  await onMessage(text('/menu'));
+  await press(btn('Kitoblar'));
+  assert.match(lastText(), /0\/100/);
+  await press('b:6');
+  assert.match(lastText(), /100\. Norvegiya/);
+  await press('bt:99');
+  assert.match(lastText(), /Badiiy<\/b> — 1\/20/);
+  await onMessage(text('/books'));
+  assert.match(lastText(), /1\/100/);
+  await press('bt:99');
+  assert.match(lastText(), /Badiiy<\/b> — 0\/20/);
+});

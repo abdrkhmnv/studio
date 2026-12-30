@@ -8,6 +8,7 @@ import {
 } from '../lib/wizard.js';
 import { HELP, ADMIN_HELP } from '../lib/flow.js';
 import { toolsFor } from '../lib/tools.js';
+import { showBooks } from '../lib/books.js';
 import { JOBS_PER_DAY, MENU_BUTTON } from '../lib/config.js';
 
 function parseCommand(text) {
@@ -25,6 +26,10 @@ async function command(cmd, message) {
   }
   if (cmd.name === 'menu') {
     await showMenu(chatId);
+    return;
+  }
+  if (cmd.name === 'books') {
+    await showBooks(from.id, chatId);
     return;
   }
   if (cmd.name === 'cancel') {
