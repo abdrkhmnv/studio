@@ -260,6 +260,7 @@ test('kinolar: forward → 4 ta post kanalga, belgilash va sahifalash', async ()
   }
   const press2 = (data) => onCallback({ id: 'x', from: { id: OWNER }, data, message: { message_id: 5, chat: { id: CHANNEL } } });
   await press2('wt:0:0');
+  assert.match(lastText(), /Interstellar — Yulduzlararo/);
   assert.match(lastText(), /Filmlar<\/b> — 1\/74/);
   await press2('w:0:3');
   assert.match(lastText(), /74\. The Secret Life of Walter Mitty/);
