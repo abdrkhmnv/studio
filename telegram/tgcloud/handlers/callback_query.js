@@ -12,7 +12,6 @@ import { stepOf, wizardOf, advance, dispatch, limitReason } from '../lib/wizard.
 import { startWizard, HELP } from '../lib/flow.js';
 import { DESIGNS } from '../lib/tools.js';
 import { askChannel, showPage, toggleWatched } from '../lib/lists.js';
-import { approveAll } from '../lib/join.js';
 
 const POS_NAMES = { auto: 'dizaynga qarab', top: 'tepada', bottom: 'pastda' };
 
@@ -38,12 +37,6 @@ export default async function (query) {
       return;
     }
     await showMenu(chatId, a, msgId);
-    return;
-  }
-
-  if (kind === 'jr') {
-    await answer(query.id, 'Qabul qilinmoqda…');
-    await approveAll(Number(a), chatId, msgId);
     return;
   }
 
