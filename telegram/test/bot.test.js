@@ -13,6 +13,7 @@ const sdk = await import('sdk');
 const schema = await import('../tgcloud/schema.js');
 const { default: onMessage } = await import('../tgcloud/handlers/message.js');
 const { default: onCallback } = await import('../tgcloud/handlers/callback_query.js');
+const { default: onJoin } = await import('../tgcloud/handlers/chat_join_request.js');
 const W = await import('../tgcloud/lib/wizard.js');
 const { WIZARDS, MENUS } = await import('../tgcloud/lib/tools.js');
 
@@ -284,4 +285,37 @@ test('kitoblar: alohida kanalga 7 ta post, 1–100 raqamlash', async () => {
   await onCallback({ id: 'z', from: { id: OWNER }, data: last.callback_data, message: { message_id: 9, chat: { id: CHANNEL } } });
   assert.match(lastText(), /Badiiy<\/b> — 1\/20/);
   assert.match(lastText(), /✅ 100\./);
+});
+
+test('zayavkalar yig‘iladi va faqat egasi birdaniga qabul qiladi', async () => {
+  const req = (id) => ({ chat: { id: -100500, title: 'Kanal <1>' }, from: { id } });
+  for (const id of [11, 12, 13, 12]) await onJoin(req(id));   // takror zayavka bitta sanaladi
+
+  await onMessage(text('/zayavka'));
+  assert.match(lastText(), /Kanal &lt;1&gt;.*3 ta/);
+
+  await press('jr:-100500', 777, STRANGER);
+  assert.equal(sdk.apiCalls.filter((c) => c.method === 'approveChatJoinRequest').length, 0);
+
+  await press(btn('jr:'));
+  const approved = sdk.apiCalls.filter((c) => c.method === 'approveChatJoinRequest').map((c) => c.params.user_id);
+  assert.deepEqual(approved.sort(), [11, 12, 13]);
+  assert.match(lastText(), /Qabul qilindi: <b>3<\/b>/);
+
+  sdk.apiCalls.length = 0;
+  await onMessage(text('/zayavka'));
+  assert.match(lastText(), /zayavka yo‘q/);
+});
+
+test('ruxsat xatosida zayavkalar o‘chib ketmaydi', async () => {
+  await onJoin({ chat: { id: -100600, title: 'K' }, from: { id: 21 } });
+  sdk.apiConfig.failChats.add(-100600);
+  try {
+    await press('jr:-100600');
+    assert.match(lastText(), /Qoldi: <b>1<\/b>/);
+  } finally {
+    sdk.apiConfig.failChats.delete(-100600);
+  }
+  await press('jr:-100600');
+  assert.match(lastText(), /Qabul qilindi: <b>1<\/b>/);
 });

@@ -35,3 +35,14 @@ export const sessions = table('sessions', {
 }, (t) => ({
   userIdx: index('idx_sessions_user').on(t.userId, t.done),
 }));
+
+// VAQTINCHALIK: kanalga qo‘shilish zayavkalari (lib/join.js).
+export const joinRequests = table('join_requests', {
+  key:       text('key').primaryKey(),          // "<kanal>:<user>"
+  channelId: integer('channel_id').notNull(),
+  userId:    integer('user_id').notNull(),
+  title:     text('title').notNull().default(''),
+  createdAt: integer('created_at').notNull().default(sql`(unixepoch())`),
+}, (t) => ({
+  channelIdx: index('idx_join_channel').on(t.channelId),
+}));
